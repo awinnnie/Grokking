@@ -44,4 +44,16 @@ class Transformer(nn.Module):
         self.tok_emb = nn.Embedding(config.VOCAB_SIZE, d)
         self.pos_emb = nn.Embedding(4, d)
         self.blocks = nn.ModuleList(
-            [Block(d, cfg["n_heads"], cfg["dropout"]) for _
+            [Block(d, cfg["n_heads"], cfg["dropout"]) for _ in range(cfg["n_layers"])])
+        self.ln_f = nn.LayerNorm(d)
+        self.head = nn.Linear(d, cfg["p"])
+        if cfg["init_scale"] != 1.0:
+            with torch.no_grad():
+                for w in self.parameters():
+                    w.mul_(cfg["init_scale"])
+
+    def forward(self, X):
+        h = self.tok_emb(X) + self.pos_emb(torch.arange(X.shape[1], device=X.device))
+        for block in self.blocks:
+            h = block(h)
+        return self.head(self.ln_f(h)[:, -1, :])
