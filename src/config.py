@@ -15,3 +15,6 @@ SEEDS = [0, 1, 2]
 OP_TOKEN = 97
 EQ_TOKEN = 98
 VOCAB_SIZE = 99
+
+WANDB_ENTITY = "awinnnie_"
+WANDB_PROJECT = "grokking"
