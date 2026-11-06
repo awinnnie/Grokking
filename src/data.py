@@ -29,10 +29,11 @@ def split_indices(n, train_frac, seed):
     return idx[:n_train], idx[n_train:]
 
 
-def make_data(p=P, op="div", train_frac=0.5, seed=0):
+def make_data(p=P, train_frac=0.5, seed=0, op="div"):
     """Returns X_train, y_train, X_val, y_val as LongTensors.
 
     X: (N, 4) = [x, op_token, y, eq_token]; y: (N,) in 0..p-1.
+    Argument order matches the call in src/train.py: make_data(p, train_frac, seed).
     """
     import torch  # imported here so the pure-Python parts work without torch
 
