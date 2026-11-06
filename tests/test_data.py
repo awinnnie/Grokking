@@ -42,7 +42,7 @@ def test_make_data_shapes_if_torch():
     except ImportError:
         print("torch not installed: skipped make_data shape test")
         return
-    from data import make_data
+    from src.data import make_data
     Xt, yt, Xv, yv = make_data(train_frac=0.5, seed=0)
     assert Xt.shape == (4656, 4) and Xv.shape == (4656, 4)
     assert (Xt[:, 1] == 97).all() and (Xt[:, 3] == 98).all()
