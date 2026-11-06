@@ -43,7 +43,7 @@ def train(cfg, log_dir="logs", use_wandb=False):
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     torch.manual_seed(cfg["seed"])
-    X_tr, Y_tr, X_va, Y_va = (t.to(device) for t in make_data(cfg["p"], cfg["train_frac"], cfg["seed"]))
+    X_tr, Y_tr, X_va, Y_va = (t.to(device) for t in make_data(p=cfg["p"], train_frac=cfg["train_frac"], seed=cfg["seed"]))
     model = Transformer(cfg).to(device)
 
     betas = tuple(cfg["betas"])

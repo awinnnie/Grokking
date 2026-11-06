@@ -1,5 +1,5 @@
 """Run with: python test_data.py   (pytest also works). Pure-Python checks need no torch."""
-from data import P, build_equations, split_indices
+from src.data import P, build_equations, split_indices
 
 
 def test_count():
