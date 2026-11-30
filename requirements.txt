@@ -1,4 +1,9 @@
-torch
-numpy
-matplotlib
+# training (GPU optional; F.scaled_dot_product_attention needs torch >= 2.0)
+torch>=2.0
+# analysis and figures (tested with numpy 2.5, matplotlib 3.11)
+numpy>=1.24
+matplotlib>=3.7
+# tests
+pytest>=7
+# optional: only for --wandb logging and src/fetch_wandb.py
 wandb

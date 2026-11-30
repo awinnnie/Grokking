@@ -1,0 +1,108 @@
+% DS330 final project -- mini-paper skeleton.
+% Structure only: every sentence of the report must be written by the team (course AI policy).
+% Comments marked RUBRIC list what the guidelines require in each section.
+% Budget: exactly 3 pages of main content (text + figures + tables); references and short
+% appendix on an optional 4th page.
+%
+% Overleaf: start from the official NeurIPS template, copy this file over its main .tex,
+% and upload ../figures/{fig1,fig2,figA1}.pdf and ../figures/table1.tex into figures/.
+% Without neurips_2025.sty the file falls back to NeurIPS page geometry so it still compiles.
+
+\documentclass{article}
+\IfFileExists{neurips_2025.sty}{\usepackage[preprint]{neurips_2025}}{%
+  \usepackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in]{geometry}%
+  \usepackage{times}\usepackage[numbers]{natbib}}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\graphicspath{{figures/}{../figures/}}
+
+\title{TITLE}
+\author{%
+  Name A \And Name B \And Name C \\
+  American University of Armenia \\
+  \texttt{\{a,b,c\}@aua.am}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% Optional for this course; if kept, 3--4 sentences and it counts toward the 3 pages.
+\end{abstract}
+
+% ------------------------------------------------------------------------------------
+\section{Introduction and selected claim}
+% RUBRIC: state the paper, explain the problem it addresses, clearly define the claim.
+% - cite \citet{power2022grokking}
+% - the claim, stated exactly as in README.md (two parts: wd reduces steps; effect grows as data shrinks)
+% - the paper tested it on S5; you test transfer to x / y mod 97
+% - one sentence on what you find (keep it honest, incl. the lower-bound caveat)
+
+% ------------------------------------------------------------------------------------
+\section{Methodology}
+% RUBRIC: underlying math and formulation; PyTorch implementation incl. key equations.
+% Equations to write out yourselves (they are asked about in the defense):
+%   - dataset: division mod a prime, Fermat inverse y^{p-2}
+%   - model output and loss: cross-entropy on the answer token only
+%   - Adam moment updates; AdamW decoupled step vs. Adam with L2 in the loss (src/train.py)
+%   - definition of steps-to-generalize, gap, censoring at the budget, stability (src/analysis.py)
+
+% ------------------------------------------------------------------------------------
+\section{Experimental setup}
+% RUBRIC: dataset, model architecture, baseline, training configuration, evaluation metrics.
+% Facts are in the README "Setup" table. Baseline = AdamW with wd = 0, same model,
+% split, budget and seeds. Say what differs from the paper (README "Differences").
+
+% ------------------------------------------------------------------------------------
+\section{Results and ablation analysis}
+% RUBRIC: 2--3 figures/tables; does the claim hold, and under what conditions does it change?
+% Numbers: results/RESULTS.md. Discuss Fig. 1, Fig. 2, Table 1 in that order.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig1}
+  \caption{CAPTION. Data: 50\% training fraction, seeds 0--2, 100k-step budget; open triangles
+  are runs that never reached 99\% validation accuracy.}
+  \label{fig:wd}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig2}
+  \caption{CAPTION.}
+  \label{fig:frac}
+\end{figure}
+
+\IfFileExists{figures/table1.tex}{\input{figures/table1}}{\input{../figures/table1}}
+
+% ------------------------------------------------------------------------------------
+\section{Limitations and critical discussion}
+% RUBRIC: limitations of the paper's core idea, failure modes observed during
+% experimentation, practical implementation considerations. Material from the logs:
+%   - censoring: 100k budget vs. 500k in the paper; lower bounds in Fig. 2b
+%   - is it still "grokking" at large wd? (gap column in RESULTS.md)
+%   - loss spikes / collapses after generalizing; early stopping hides long-run stability
+%   - L2 strength vs. decoupled wd are not on the same scale under Adam
+%   - weight-norm growth at wd = 0 vs. the weight-norm explanation \citep{liu2023omnigrok}
+%   - one task, one architecture, 3 seeds
+
+% ------------------------------------------------------------------------------------
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{Weight norm}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.55\linewidth]{figA1}
+  \caption{CAPTION.}
+  \label{fig:wnorm}
+\end{figure}
+
+\end{document}

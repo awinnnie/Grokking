@@ -1,7 +1,15 @@
-"""Run an experiment; skips runs whose log already exists, so re-running resumes.
+"""Run one experiment as a list of configs; a run is skipped if its log already exists,
+so re-running after a Colab disconnect only does the unfinished runs.
 
-    python -m src.sweep --exp exp2 --log_dir DIR --wandb
-    python -m src.sweep --exp exp2 --seeds 2 --list
+    python -m src.sweep --exp sanity             # wd=0 and wd=1, seed 0
+    python -m src.sweep --exp exp1 --list        # show which Exp 1 runs are done / to do
+    python -m src.sweep --exp exp1 --log_dir /content/drive/MyDrive/grokking_logs --wandb
+
+exp1: wd in {0, 0.01, 0.1, 0.3, 1, 3} at 50% data              (18 runs)
+exp2: train_frac in {0.3, 0.4, 0.6, 0.7} x wd in {0, 0.1, 1}   (36 runs; 50% reused from exp1)
+exp3: Adam+L2 lambda in {1e-4, 1e-3, 1e-2}, AdamW wd=0 + dropout 0.1   (12 runs)
+Seeds default to 0, 1, 2. Runs that never reach 99% val accuracy are kept.
+W&B login is done by you (`wandb login`); this file never touches the key.
 """
 import argparse
 import itertools
@@ -30,15 +38,12 @@ def experiment(name, seeds):
         runs = [cfg_with(optimizer="adam_l2", wd=0.0, l2=l2, seed=s)
                 for l2 in (1e-4, 1e-3, 1e-2) for s in seeds]
         return runs + [cfg_with(wd=0.0, dropout=0.1, seed=s) for s in seeds]
-    if name == "exp4":
-        return [cfg_with(init_scale=a, wd=wd, seed=s)
-                for a, wd, s in itertools.product((0.5, 1.0, 2.0, 4.0), (0.0, 1.0), seeds)]
     raise ValueError(f"unknown experiment: {name}")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--exp", required=True, choices=["sanity", "exp1", "exp2", "exp3", "exp4"])
+    ap.add_argument("--exp", required=True, choices=["sanity", "exp1", "exp2", "exp3"])
     ap.add_argument("--seeds", type=int, nargs="+", default=config.SEEDS)
     ap.add_argument("--log_dir", default="logs")
     ap.add_argument("--wandb", action="store_true")

@@ -1,32 +1,75 @@
-# Exp 1 results: weight decay sweep on x / y mod 97
+# Results: raw numbers
 
-Raw numbers from `python sweep.py --summary`. No interpretation here.
+Every number here comes from `python -m src.analysis --csv results`, which reads the 66
+JSON logs in `logs/`. Full per-run values are in `runs.csv`, per-config values in `summary.csv`.
+Interpretation goes in the paper, not here.
 
-## Setup
-- Task: x / y mod 97 (9,312 equations), train fraction 0.5, validation = the other half
-- Model: 2-layer transformer, d_model 128, 4 heads (src/model.py)
-- Optimizer: AdamW, lr 1e-3, betas (0.9, 0.98), 10-step warmup, batch 512
-- Seeds 0, 1, 2 (a seed sets both the split and the initialization)
-- Evaluated every 100 steps; "generalized" = val accuracy first reaches 0.99
-- Cap: 100,000 steps. Runs that never reach 0.99 are kept and marked "never".
-- Training stops 2,000 steps after val accuracy first reaches 0.99.
-- Logs: Google Drive folder `grokking_logs`, 18 json files
-- W&B: awinnnie_/grokking
+## Definitions
+- **val step / train step**: first evaluated step (every 100 steps) with accuracy >= 0.99.
+- **gap**: val step - train step (how long generalization lags memorization).
+- **median (censored)**: runs that never reach 0.99 count as 100,000. If the median is
+  100,000, it is only a lower bound and is written `>100k`.
+- **stable**: share of evaluations from the val step until the end of the run (val step +
+  2,000 steps) with val accuracy >= 0.99, averaged over the seeds that generalized.
+- **min val after**: lowest val accuracy after the val step, over all seeds.
 
-## Summary by weight decay (train fraction 0.5)
+## Exp 1: weight decay at 50% training data (AdamW, 3 seeds)
 
-| wd   | generalized | median steps (runs that did) | per seed: steps (best val acc) |
-|------|-------------|------------------------------|--------------------------------|
-| 0.0  | 0/3 | none | s0 never (0.92), s1 never (0.67), s2 never (0.76) |
-| 0.01 | 2/3 | 85,400 | s0 79,200 (0.99), s1 91,600 (0.99), s2 never (0.99) |
-| 0.1  | 3/3 | 20,000 | s0 16,000, s1 20,000, s2 20,000 (all 1.00) |
-| 0.3  | 3/3 | 6,400  | s0 5,200, s1 6,600, s2 6,400 (all 1.00) |
-| 1.0  | 3/3 | 1,700  | s0 1,500, s1 1,700, s2 2,100 (all 1.00) |
-| 3.0  | 3/3 | 1,000  | s0 1,000, s1 1,000, s2 1,100 (all 1.00) |
+| wd | reached 99% | median val step | median gap | stable | per seed (val step) |
+|----|-------------|-----------------|------------|--------|---------------------|
+| 0    | 0/3 | >100k  | -      | -    | never (best 0.92), never (0.67), never (0.76) |
+| 0.01 | 2/3 | 91,600 | 85,100 | 0.21 | 79,200, 91,600, never (best 0.986) |
+| 0.1  | 3/3 | 20,000 | 19,600 | 0.86 | 16,000, 20,000, 20,000 |
+| 0.3  | 3/3 | 6,400  | 6,000  | 0.95 | 5,200, 6,600, 6,400 |
+| 1    | 3/3 | 1,700  | 1,300  | 0.95 | 1,500, 1,700, 2,100 |
+| 3    | 3/3 | 1,000  | 100    | 0.68 | 1,000, 1,000, 1,100 |
 
-## Things to remember when using these numbers
-- The wd=0.01 median (85,400) comes from 2 runs; the third run is censored.
-- wd=0.01 seed 2: best val acc rounds to 0.99, likely just under the 0.99 threshold. Check the exact value in its json log before calling it a clear failure.
-- wd=0 runs were still improving at the 100k cap (the sanity run for seed 0 ended at 0.91 val acc and rising).
-- Evaluation every 100 steps limits resolution for the fastest runs (wd=3.0).
-- Only train fraction 0.5 has been run so far.
+- Train accuracy reaches 0.99 at 300-400 steps for every wd <= 1, and at 900-1,000 for wd = 3.
+- wd = 0.01 seed 2 peaks at 0.986, so it did not generalize (it is not a rounding near-miss).
+- wd = 0 val accuracy was still rising at the 100k cap.
+- Weight norm of all parameters (starts at about 121): with wd = 0 it grows to 800-958; with
+  wd = 0.01 it peaks at 700-830 and falls to 383-633; with wd >= 0.1 it only shrinks, ending
+  at 26-39.
+
+## Exp 2: training fraction x weight decay (AdamW, 3 seeds)
+
+Median val step (censored):
+
+| train frac | wd = 0 | wd = 0.1 | wd = 1 |
+|------------|--------|----------|--------|
+| 0.3 | >100k (0/3, best val 0.02) | 88,800 | 6,100 |
+| 0.4 | >100k (0/3, best val 0.02-0.04) | 33,500 | 2,900 |
+| 0.5 | >100k (0/3) | 20,000 | 1,700 |
+| 0.6 | 45,200 | 10,600 | 1,300 |
+| 0.7 | 10,800 | 5,900 | 1,000 |
+
+Speed-up = median steps(wd = 0) / median steps(wd). `>=` = lower bound because wd = 0 is censored.
+
+| train frac | wd = 0.1 | wd = 1 |
+|------------|----------|--------|
+| 0.3 | >=1.1x | >=16.4x |
+| 0.4 | >=3.0x | >=34.5x |
+| 0.5 | >=5.0x | >=58.8x |
+| 0.6 | 4.3x | 34.8x |
+| 0.7 | 1.8x | 10.8x |
+
+## Exp 3: regularizers at 50% training data (3 seeds)
+
+| config | reached 99% | median val step | stable | min val after | final val < 0.99 |
+|--------|-------------|-----------------|--------|---------------|------------------|
+| AdamW wd = 0 | 0/3 | >100k | - | - | - |
+| AdamW wd = 1 | 3/3 | 1,700 | 0.95 | 0.95 | 0/3 |
+| AdamW wd = 0 + dropout 0.1 | 3/3 | 4,800 | 0.98 | 0.99 | 0/3 |
+| Adam + L2, lambda = 1e-4 | 3/3 | 4,500 | 0.83 | 0.01 | 2/3 (final val 0.13, 0.02) |
+| Adam + L2, lambda = 1e-3 | 3/3 | 2,000 | 0.78 | 0.01 | 0/3 |
+| Adam + L2, lambda = 1e-2 | 0/3 | >100k | - | - | train and val stay at chance (~0.01); weight norm ends at 0.4 |
+
+## Instability after generalizing
+Accuracy often drops sharply for one evaluation and recovers by the next (100 steps later).
+After first reaching 0.99 val accuracy:
+- every Adam + L2 run (lambda 1e-4 and 1e-3) falls to chance (0.01-0.03) at least once;
+- AdamW wd = 1 at train fraction 0.6, seed 0, falls to 0.23; wd = 0.1 at 0.6, seed 0, to 0.18;
+- 28 of the 53 runs that generalize dip below 0.95 val accuracy at least once.
+
+Because training stops 2,000 steps after the val step, the logs cannot show whether these
+spikes stop, continue, or get worse with longer training.
