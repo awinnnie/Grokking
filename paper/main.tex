@@ -1,17 +1,5 @@
-% DS330 final project -- mini-paper skeleton.
-% Structure only: every sentence of the report must be written by the team (course AI policy).
-% Comments marked RUBRIC list what the guidelines require in each section.
-% Budget: exactly 3 pages of main content (text + figures + tables); references and short
-% appendix on an optional 4th page.
-%
-% Overleaf: start from the official NeurIPS template, copy this file over its main .tex,
-% and upload ../figures/{fig1,fig2,figA1}.pdf and ../figures/table1.tex into figures/.
-% Without neurips_2025.sty the file falls back to NeurIPS page geometry so it still compiles.
-
 \documentclass{article}
-\IfFileExists{neurips_2025.sty}{\usepackage[preprint]{neurips_2025}}{%
-  \usepackage[letterpaper,textwidth=5.5in,textheight=9in,top=1in]{geometry}%
-  \usepackage{times}\usepackage[numbers]{natbib}}
+\usepackage[preprint]{neurips_2026}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -20,77 +8,94 @@
 \usepackage{graphicx}
 \usepackage{xcolor}
 \usepackage{hyperref}
+\hypersetup{hidelinks}
 \graphicspath{{figures/}{../figures/}}
 
-\title{TITLE}
+\title{Does Weight Decay Speed Up Grokking on Modular Division?}
+
 \author{%
-  Name A \And Name B \And Name C \\
-  American University of Armenia \\
-  \texttt{\{a,b,c\}@aua.am}
+  Araksya Gevorgyan \qquad Anna Khurshudyan \qquad Armen Tamrazyan \\
+  American University of Armenia
 }
 
 \begin{document}
 \maketitle
 
-\begin{abstract}
-% Optional for this course; if kept, 3--4 sentences and it counts toward the 3 pages.
-\end{abstract}
-
 % ------------------------------------------------------------------------------------
 \section{Introduction and selected claim}
-% RUBRIC: state the paper, explain the problem it addresses, clearly define the claim.
-% - cite \citet{power2022grokking}
-% - the claim, stated exactly as in README.md (two parts: wd reduces steps; effect grows as data shrinks)
-% - the paper tested it on S5; you test transfer to x / y mod 97
-% - one sentence on what you find (keep it honest, incl. the lower-bound caveat)
+
+\citet{power2022grokking} show that small transformers trained on part of a binary operation table $x \circ y = c$ can memorize the training examples in about $10^3$ steps, though they take up to a thousand times longer to generalize to new ones. They call this delayed generalization \emph{grokking}. This phenomenon challenges the common assumption that training beyond the point of overfitting does not improve generalization. Here, we test one of their main claims:
+
+\textbf{Claim.} \emph{Weight decay reduces how many optimization steps a model needs to generalize, and this effect grows as the training set gets smaller.}
+
+On the permutation group $S_5$, \citet{power2022grokking} find that weight decay improves generalization the most and that smaller training sets require more optimization steps. We test these findings on modular division ($x/y \bmod 97$). Our results confirm the first claim and partially support the second, with only lower bounds on speed-up at smaller splits.
 
 % ------------------------------------------------------------------------------------
 \section{Methodology}
-% RUBRIC: underlying math and formulation; PyTorch implementation incl. key equations.
-% Equations to write out yourselves (they are asked about in the defense):
-%   - dataset: division mod a prime, Fermat inverse y^{p-2}
-%   - model output and loss: cross-entropy on the answer token only
-%   - Adam moment updates; AdamW decoupled step vs. Adam with L2 in the loss (src/train.py)
-%   - definition of steps-to-generalize, gap, censoring at the budget, stability (src/analysis.py)
+
+\textbf{Task.} We study modular division modulo the prime $p = 97$. By Fermat's little theorem ($y^{p-1} \equiv 1 \pmod p$), every nonzero $y$ has inverse $y^{-1} \equiv y^{p-2} \pmod p$. We build all equations $x / y = c \pmod{97}$ with $c = x \cdot y^{p-2} \bmod p$, $0 \le x < p$, and $0 < y < p$, giving $N = 9{,}312$ examples in total. Each example is formatted as $[x, \texttt{/}, y, \texttt{=}]$ with label $c$. We sample a fraction $\alpha$ for training and use the rest for validation.
+
+\textbf{Model and loss.} A decoder-only transformer maps the 4 input tokens to logits $z \in \mathbb{R}^{97}$ at the last position. Each pre-LayerNorm block updates the hidden state $h$ via residual connections around causal self-attention and an MLP: $h \leftarrow h + \mathrm{Attn}(\mathrm{LN}(h))$ and $h \leftarrow h + \mathrm{MLP}(\mathrm{LN}(h))$, with causal attention $\mathrm{softmax}(QK^\top/\sqrt{d_h}+M)V$,
+where $d_h=128/4=32$ is the per-head dimension. The causal
+mask $M$ is zero for $j\leq i$ and $-\infty$ for $j>i$. Training minimizes cross-entropy loss on the answer token: $\mathcal{L}(\theta) = -\frac{1}{|B|}\sum_{(x,y,c)\in B} \log \mathrm{softmax}(z)_c$.
+
+\textbf{Optimizers.} Standard Adam tracks moving averages of gradients ($m_t = \beta_1 m_{t-1} + (1-\beta_1) g_t$) and squared gradients ($v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2$), using bias-corrected estimates $\hat m_t, \hat v_t$ to scale step sizes. AdamW \citep{loshchilov2019decoupled} applies weight decay
+by subtracting $\eta_t\lambda\theta_{t-1}$ at each step,
+independently of Adam's adaptive gradient update:
+\begin{equation}
+\theta_t = \theta_{t-1} - \eta_t\big(\hat m_t / (\sqrt{\hat v_t}+\epsilon) + \lambda\,\theta_{t-1}\big), \qquad g_t = \nabla \mathcal{L}(\theta_{t-1}).
+\end{equation}
+By contrast, Adam + L2 adds $\lambda_2\|\theta\|_2^2$ directly to the loss $L$. The penalty gradient $2\lambda_2\theta_{t-1}$ enters Adam's gradient estimates and is subject to adaptive scaling. A larger $\hat{v}_t$ reduces the effective update for a parameter. This makes $\lambda$ and $\lambda_2$ not directly comparable.
+
+\textbf{Metrics.} We evaluate full train and validation accuracy every 100 steps. Let $T_{\text{val}}$ and $T_{\text{train}}$ be the first checkpoints reaching $\ge 0.99$ validation and training accuracy, respectively, and $T_{\text{val}} - T_{\text{train}}$ be the \emph{grokking gap}. Runs failing to reach $0.99$ validation accuracy within budget $B = 10^5$ steps are \emph{censored} ($T_{\text{val}} > B$). We report medians over three seeds with censored runs set to $B$; if at least two seeds are censored, the median is a lower bound written $>$100k. Speed-up is $S(\lambda) = \mathrm{med}\,T_{\text{val}}(0) / \mathrm{med}\,T_{\text{val}}(\lambda)$, which is a lower bound when the $\lambda = 0$ baseline is censored. AdamW is \texttt{torch.optim.AdamW} over all parameters, Adam + L2 is \texttt{torch.optim.Adam} with $\lambda_2\sum\theta^2$ added to the loss, and attention uses \texttt{F.scaled\_dot\_product\_attention} with \texttt{is\_causal=True}. We implement everything in PyTorch and generate all figures, tables, and reported values from the run logs. \footnote{\url{https://github.com/awinnnie/Grokking}}
 
 % ------------------------------------------------------------------------------------
-\section{Experimental setup}
-% RUBRIC: dataset, model architecture, baseline, training configuration, evaluation metrics.
-% Facts are in the README "Setup" table. Baseline = AdamW with wd = 0, same model,
-% split, budget and seeds. Say what differs from the paper (README "Differences").
-
-% ------------------------------------------------------------------------------------
-\section{Results and ablation analysis}
-% RUBRIC: 2--3 figures/tables; does the claim hold, and under what conditions does it change?
-% Numbers: results/RESULTS.md. Discuss Fig. 1, Fig. 2, Table 1 in that order.
-
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{fig1}
-  \caption{CAPTION. Data: 50\% training fraction, seeds 0--2, 100k-step budget; open triangles
-  are runs that never reached 99\% validation accuracy.}
+  \includegraphics[width=0.84\linewidth]{fig1}
+  \vspace{-4pt}
+  \caption{Exp.~1, 50\% training data. (a) Training and validation accuracy for seed 0. (b) Steps to 99\% accuracy per seed; vertical lines show the grokking gap.}
   \label{fig:wd}
 \end{figure}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\linewidth]{fig2}
-  \caption{CAPTION.}
+  \includegraphics[width=0.84\linewidth]{fig2}
+  \vspace{-4pt}
+  \caption{Exp.~2. (a) Median steps to 99\% validation accuracy across training fractions; dots show individual seeds. (b) Speed-up over no weight decay.}
   \label{fig:frac}
 \end{figure}
 
 \IfFileExists{figures/table1.tex}{\input{figures/table1}}{\input{../figures/table1}}
+\section{Experimental setup}
+
+\textbf{Model and training.} As in the original paper, we use a 2-layer transformer with hidden width 128, 4 heads, MLP width 512, learned position embeddings, and PyTorch's default initialization (about 0.42M parameters). We train with AdamW ($\eta = 10^{-3}$, $\beta = (0.9, 0.98)$), a 10-step linear warmup followed by a constant rate, and batch size $\min(512, |\text{train}|/2) = 512$. Weight decay applies to all parameters, including biases, LayerNorm weights, and embeddings. Runs stop 2,000 steps after reaching $T_{\text{val}}$ or at $10^5$ steps. Each setup uses seeds 0--2, fixing both the split and initial weights.
+
+\textbf{Baseline and experiments.} The baseline is AdamW with $\lambda = 0$, using the same architecture, training settings, and data splits as the corresponding weight decay runs. Exp.~1 tests $\lambda \in \{0, 0.01, 0.1, 0.3, 1, 3\}$ at $\alpha = 0.5$ (18 runs). Exp.~2 varies $\alpha \in \{0.3, \dots, 0.7\}$ for $\lambda \in \{0, 0.1, 1\}$ (36 new runs). Exp.~3 keeps $\alpha = 0.5$ and replaces weight decay with Adam + L2 ($\lambda_2 \in \{10^{-4}, 10^{-3}, 10^{-2}\}$) or dropout ($p = 0.1$) (12 runs). 
+
+Compared to \citet{power2022grokking}, we use modular division, a shorter training budget, early stopping, three seeds, and an additional L2 comparison.
+
+% ------------------------------------------------------------------------------------
+\section{Results and ablation analysis}
+
+\textbf{Weight decay strength (Fig.~\ref{fig:wd}).}
+All runs reach 99\% training accuracy within 300--400 steps for $\lambda \leq 1$ and 900--1,000 steps for $\lambda = 3$. Without weight decay ($\lambda = 0$), no seed reaches 99\% validation accuracy within 100k steps. Validation accuracy stays below 5\% for roughly 36--39k steps. As $\lambda$ increases, median steps to generalization decrease from 91,600 at $\lambda = 0.01$ to 20,000 at 0.1, 6,400 at 0.3, 1,700 at 1, and 1,000 at 3. For $\lambda \geq 0.1$, all three seeds generalize within a factor of 1.4 of each other. With $\lambda = 1$, the model generalizes at least 58 times faster than the baseline.
+
+\textbf{Training fraction (Fig.~\ref{fig:frac}).} Reducing the training fraction increases generalization time for every $\lambda$. From 70\% to 30\% data, median steps increase from 1,000 to 6,100 for $\lambda = 1$, and from 5,900 to 88,800 for $\lambda = 0.1$. Without weight decay, the model generalizes only at 60\% and 70\% data, taking 45,200 and 10,800 steps, respectively. At 30--40\% data, validation accuracy never exceeds 0.04. The speed-up from $\lambda = 1$ increases from 10.8$\times$ at 70\% to 34.8$\times$ at 60\% data. For smaller splits, we can only report lower bounds (16--59$\times$). Comparing $\lambda = 1$ with $\lambda = 0.1$ avoids censoring. The speed-up generally increases as the training fraction decreases, from 5.9$\times$ to 14.6$\times$, with a slight decrease between 50\% and 40\%. These results partially support the second part of our claim.
+
+\textbf{Other regularizers (Table~\ref{tab:regularizers}).} Dropout without weight decay generalizes across all three seeds in a median of 4,800 steps and is the most stable method. Adam + L2 reaches 99\% validation accuracy at $\lambda_2 = 10^{-4}$ and $10^{-3}$, but every run later drops back to chance at least once. Two $\lambda_2 = 10^{-4}$ runs end with low training
+and validation accuracy, suggesting optimization failure. At $\lambda_2 = 10^{-2}$, even training accuracy stays near chance. Among the methods in Table~1, AdamW with $\lambda = 1$ offers a good balance between speed and stability. Although $\lambda = 3$ generalizes faster, only 68\% of its subsequent evaluations remain at or above 99\%, with one seed dropping to 0.73.
 
 % ------------------------------------------------------------------------------------
 \section{Limitations and critical discussion}
-% RUBRIC: limitations of the paper's core idea, failure modes observed during
-% experimentation, practical implementation considerations. Material from the logs:
-%   - censoring: 100k budget vs. 500k in the paper; lower bounds in Fig. 2b
-%   - is it still "grokking" at large wd? (gap column in RESULTS.md)
-%   - loss spikes / collapses after generalizing; early stopping hides long-run stability
-%   - L2 strength vs. decoupled wd are not on the same scale under Adam
-%   - weight-norm growth at wd = 0 vs. the weight-norm explanation \citep{liu2023omnigrok}
-%   - one task, one architecture, 3 seeds
+
+\textbf{Censoring.} Our training budget is five times smaller than that of the original data-size experiment, leaving the baseline censored at $\alpha \leq 0.5$. The true speed-ups at these splits remain unknown. At 30--40\% data, the weight norm stops growing after roughly 30k steps. The final training loss ranges from $6\times10^{-11}$ to $4\times10^{-3}$, suggesting that optimization has stalled.
+
+\textbf{Is it still grokking?} At $\lambda = 3$, the median grokking gap is only 100 steps, compared to 19,600 at $\lambda = 0.1$. With strong weight decay, memorization and generalization occur almost simultaneously, so this is hardly grokking.
+
+\textbf{Stability.} Of the 53 runs that generalize, 29 later drop below 95\% validation accuracy. Among AdamW runs, the largest drops reach 0.18 ($\lambda = 0.1$) and 0.23 ($\lambda = 1$), both at 60\% data. Adam + L2 reaches as low as 0.011 \citep[cf.][]{thilak2022slingshot}. We track only 21 evaluations from the first 99\% checkpoint, leaving long-term stability unknown.
+
+\textbf{Mechanism and scope.} At 50\% data with $\lambda \geq 0.1$, the weight norm decreases from about 121 to 28--42 by the time the model generalizes. Without decay, it grows to 800--958 (Fig.~3). This agrees with the weight-norm explanation of \citet{liu2023omnigrok}, although we did not test the mechanism directly or examine the learned algorithm \citep{nanda2023progress}. Our experiments are limited to one task, architecture, learning rate, three seeds, and uncalibrated L2 strengths. Weight decay speeds up generalization on modular division, but dropout and L2 regularization can also enable it.
 
 % ------------------------------------------------------------------------------------
 \bibliographystyle{plainnat}
@@ -100,8 +105,9 @@
 \section{Weight norm}
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.55\linewidth]{figA1}
-  \caption{CAPTION.}
+  \includegraphics[width=0.48\linewidth]{figA1}
+  \vspace{-4pt}
+  \caption{L2 norm of all parameters during training (50\% data, seed~0). Markers show where validation accuracy first reaches 99\%; the run without weight decay never does.}
   \label{fig:wnorm}
 \end{figure}
 
