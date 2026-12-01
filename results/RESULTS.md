@@ -69,7 +69,7 @@ Accuracy often drops sharply for one evaluation and recovers by the next (100 st
 After first reaching 0.99 val accuracy:
 - every Adam + L2 run (lambda 1e-4 and 1e-3) falls to chance (0.01-0.03) at least once;
 - AdamW wd = 1 at train fraction 0.6, seed 0, falls to 0.23; wd = 0.1 at 0.6, seed 0, to 0.18;
-- 28 of the 53 runs that generalize dip below 0.95 val accuracy at least once.
+- 29 of the 53 runs that generalize dip below 0.95 val accuracy at least once.
 
 Because training stops 2,000 steps after the val step, the logs cannot show whether these
 spikes stop, continue, or get worse with longer training.
