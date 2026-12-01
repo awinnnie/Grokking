@@ -197,9 +197,10 @@ def plot_fig2(logs: list[dict[str, Any]], out: Path) -> None:
     for wd in (0.1, 1.0):
         st = WD_STYLE[wd]
         sp = speedups(summ, wd)
-        xs = [r["train_frac"] for r in sp]
-        ys = [r["ratio"] for r in sp]
-        ax_b.plot(xs, ys, color=st["color"], ls=st["ls"], lw=1.1, zorder=2, label=None)
+        # Connect only exact ratios; lower bounds (wd = 0 censored) stay as open markers with arrows.
+        exact = [r for r in sp if not r["is_lower_bound"]]
+        ax_b.plot([r["train_frac"] for r in exact], [r["ratio"] for r in exact],
+                  color=st["color"], ls=st["ls"], lw=1.1, zorder=2)
         for r in sp:
             if r["is_lower_bound"]:
                 ax_b.scatter(r["train_frac"], r["ratio"], marker=st["marker"], s=16, facecolors="white",
