@@ -256,7 +256,7 @@ def make_table1(logs: list[dict[str, Any]], out: Path) -> None:
         "% Median steps = censored median (never-generalized = 100k; >100k = lower bound).",
         "% Stable = mean share of evaluations after first 99% val acc that stay >= 99%.",
         "% Min val after = lowest val acc after first reaching 99%, over seeds.",
-        "\\caption{CAPTION (write your own; column definitions are in the comments above).}",
+        "\\caption{Exp.~3, regularizers at 50\\% data (seeds 0--2). Median steps are censored medians. Stable: share of evaluations after first reaching 99\\% that stay $\\ge$99\\%; min val.: lowest validation accuracy after that point.}",
         "\\label{tab:regularizers}",
         "\\begin{tabular}{lcccc}",
         "\\toprule",
