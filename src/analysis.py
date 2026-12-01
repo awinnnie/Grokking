@@ -7,7 +7,7 @@ Per-run metrics (see `run_metrics`):
     min_val_after         : lowest val acc at or after val_step (shows post-generalization collapses)
     final_val / final_train: accuracies at the last logged step
 
-Censoring: a run that never reaches 0.99 within the budget is censored at CAP steps.
+Censoring: a run that never reaches 0.99 within its budget (max_steps in its config) is censored there.
 `median_censored` treats censored runs as CAP; if the resulting median equals CAP,
 the group's median is only a lower bound and `median_is_lower_bound` is True.
 
@@ -76,6 +76,7 @@ def run_metrics(log: dict[str, Any], thresh: float = THRESH) -> dict[str, Any]:
         "val_step": val_step,
         "gap": (val_step - train_step) if (val_step is not None and train_step is not None) else None,
         "best_val": best(log, "val_acc"),
+        "max_steps": cfg.get("max_steps", CAP),
         "final_step": last.get("step"),
         "final_train": last.get("train_acc"),
         "final_val": last.get("val_acc"),
@@ -112,8 +113,9 @@ def median_censored(steps: list[Optional[int]], cap: int = CAP) -> tuple[Optiona
     return med, med >= cap
 
 
-def summarize(rows: list[dict[str, Any]], cap: int = CAP) -> list[dict[str, Any]]:
-    """One summary per config group (seeds pooled)."""
+def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One summary per config group (seeds pooled). Never-generalized runs are censored at
+    the group's own step budget (max_steps in the run config, 100k for every run here)."""
     groups: dict[tuple, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         groups[tuple(r[k] for k in GROUP_KEYS)].append(r)
@@ -122,7 +124,8 @@ def summarize(rows: list[dict[str, Any]], cap: int = CAP) -> list[dict[str, Any]
     for key in sorted(groups, key=lambda t: tuple(str(x) for x in t)):
         g = sorted(groups[key], key=lambda r: r["seed"])
         gen = [r for r in g if r["val_step"] is not None]
-        med, lower = median_censored([r["val_step"] for r in g], cap)
+        group_cap = max(r["max_steps"] for r in g)   # step budget the runs actually had
+        med, lower = median_censored([r["val_step"] for r in g], group_cap)
         stab = [r["stable_frac"] for r in gen]
         out.append({
             **dict(zip(GROUP_KEYS, key)),

@@ -10,6 +10,12 @@ Power et al. (2022), *Grokking: Generalization Beyond Overfitting on Small Algor
 The paper shows both parts on the permutation group S5. We test whether they transfer to
 modular division, x / y mod 97.
 
+## Team
+
+- Araksya Gevorgyan ([@AraksyaG](https://github.com/AraksyaG))
+- [@awinnnie](https://github.com/awinnnie)
+- Armen Tamrazyan
+
 ## Reproduce every figure and table (no GPU, no W&B needed)
 
 All 66 run logs are committed in `logs/`, so the paper figures, table and numbers are
@@ -69,7 +75,7 @@ so runs with the same seed and training fraction share the same split.
 | Optimizer | AdamW, lr 1e-3, betas (0.9, 0.98), 10-step linear warmup then constant. `adam_l2` mode: Adam with lambda * sum of squared parameters added to the loss. Both apply to all parameters (incl. biases, LayerNorm, embeddings). |
 | Batch | min(512, half the training set) = 512 for every fraction used here. |
 | Evaluation | full train and val sets every 100 steps; weight norm = L2 norm of all parameters. |
-| Stopping | 2,000 steps after val accuracy first reaches 0.99, or at 100,000 steps. |
+| Stopping | 2,000 steps after val accuracy first reaches 0.99 (`post_gen_steps` in the run config), or at 100,000 steps (`max_steps`). |
 | Metric | "generalized" = val accuracy >= 0.99. Runs that never get there are kept and treated as censored at 100k. |
 
 ### Differences from Power et al. (2022)

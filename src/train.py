@@ -78,7 +78,7 @@ def train(cfg, log_dir="logs", use_wandb=False):
                 print(f"[{name}] step {step} | train {tr_acc:.3f} | val {va_acc:.3f}")
             if gen_step is None and va_acc >= 0.99:
                 gen_step = step
-            if gen_step is not None and step >= gen_step + 2000:
+            if gen_step is not None and step >= gen_step + cfg.get("post_gen_steps", 2000):
                 break
         if step == cfg["max_steps"]:
             break
