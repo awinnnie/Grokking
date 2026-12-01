@@ -89,7 +89,7 @@ def _series(log: dict[str, Any], key: str) -> tuple[list[int], list[float]]:
 
 def _cap_axis(ax: plt.Axes) -> None:
     ax.axhline(CAP, color=MUTED, lw=0.7, ls=":")
-    ax.text(ax.get_xlim()[0], CAP * 1.12, " 100k-step budget", color=MUTED, fontsize=6.3, va="bottom")
+    ax.text(ax.get_xlim()[1], CAP * 1.12, "100k-step budget ", color=MUTED, fontsize=6.3, va="bottom", ha="right")
 
 
 # ---------------------------------------------------------------- Figure 1
