@@ -13,7 +13,7 @@ modular division, x / y mod 97.
 ## Team
 
 - Araksya Gevorgyan ([@AraksyaG](https://github.com/AraksyaG))
-- [@awinnnie](https://github.com/awinnnie)
+- Anna Khurshudyan ([@awinnnie](https://github.com/awinnnie))
 - Armen Tamrazyan
 
 ## Reproduce every figure and table (no GPU, no W&B needed)
@@ -75,7 +75,7 @@ so runs with the same seed and training fraction share the same split.
 | Optimizer | AdamW, lr 1e-3, betas (0.9, 0.98), 10-step linear warmup then constant. `adam_l2` mode: Adam with lambda * sum of squared parameters added to the loss. Both apply to all parameters (incl. biases, LayerNorm, embeddings). |
 | Batch | min(512, half the training set) = 512 for every fraction used here. |
 | Evaluation | full train and val sets every 100 steps; weight norm = L2 norm of all parameters. |
-| Stopping | 2,000 steps after val accuracy first reaches 0.99 (`post_gen_steps` in the run config), or at 100,000 steps (`max_steps`). |
+| Stopping | 2,000 steps after val accuracy first reaches 0.99 (`post_gen_steps`, default 2,000 in `src/train.py`), or at 100,000 steps (`max_steps`). |
 | Metric | "generalized" = val accuracy >= 0.99. Runs that never get there are kept and treated as censored at 100k. |
 
 ### Differences from Power et al. (2022)
@@ -96,6 +96,7 @@ src/analysis.py     per-run metrics (steps to 99%, gap, stability, censoring), s
 src/plots.py        paper figures and table
 src/fetch_wandb.py  optional: download W&B runs as JSON logs
 tests/              dataset and analysis checks (no torch needed)
+paper/              LaTeX source of the report (main.tex, references.bib)
 logs/               one JSON log per run: {"config": ..., "history": [...]}
 figures/  results/  generated outputs
 ```
