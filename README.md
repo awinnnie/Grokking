@@ -14,7 +14,7 @@ modular division, x / y mod 97.
 
 - Araksya Gevorgyan ([@AraksyaG](https://github.com/AraksyaG))
 - Anna Khurshudyan ([@awinnnie](https://github.com/awinnnie))
-- Armen Tamrazyan
+- Armen Tamrazyan ([@armentamrazyan84](https://github.com/armentamrazyan84))
 
 ## Reproduce every figure and table (no GPU, no W&B needed)
 
